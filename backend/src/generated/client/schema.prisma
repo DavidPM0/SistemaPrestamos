@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  email           String    @unique
+  password        String
+  name            String
+  role            Role      @default(COBRADOR)
+  payments        Payment[]
+  assignedClients Client[]  @relation("CollectorClients")
+  investorLoans   Loan[]    @relation("InvestorLoans")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+enum Role {
+  ADMIN
+  COBRADOR
+  INVERSIONISTA
+}
+
+model Client {
+  id           Int         @id @default(autoincrement())
+  name         String
+  phone        String?
+  address      String?
+  reference    String?
+  assignedToId Int?
+  assignedTo   User?       @relation("CollectorClients", fields: [assignedToId], references: [id])
+  guarantors   Guarantor[]
+  loans        Loan[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Guarantor {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String?
+  address   String?
+  relation  String?
+  clientId  Int
+  client    Client   @relation(fields: [clientId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Loan {
+  id                Int        @id @default(autoincrement())
+  amount            Float
+  interestRate      Float      @default(10)
+  startDate         DateTime   @default(now())
+  dueDate           DateTime
+  status            LoanStatus @default(ACTIVO)
+  isRenewable       Boolean    @default(false)
+  lateMonthsApplied Int        @default(0)
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+
+  investorId Int?
+  investor   User? @relation("InvestorLoans", fields: [investorId], references: [id])
+
+  payments Payment[]
+
+  renewedFromId Int?  @unique
+  renewedFrom   Loan? @relation("RenewalHistory", fields: [renewedFromId], references: [id])
+  renewedTo     Loan? @relation("RenewalHistory")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum LoanStatus {
+  ACTIVO
+  LIQUIDADO
+  VENCIDO
+  RENOVADO
+}
+
+model Payment {
+  id     Int      @id @default(autoincrement())
+  amount Float
+  date   DateTime @default(now())
+
+  loanId Int
+  loan   Loan @relation(fields: [loanId], references: [id])
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+}
